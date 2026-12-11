@@ -1,4 +1,3 @@
-
 pipeline {
     agent any
 
@@ -27,11 +26,19 @@ pipeline {
                 echo 'Compiling class layers and verifying test logic stability...'
                 bat 'mvn clean package'
             }
-
             post {
                 always {
                     echo 'Publishing Unit Test trends to Jenkins Dashboard...'
                     junit '**/target/surefire-reports/*.xml'
+                }
+            }
+        }
+
+        stage('SonarQube Analysis') {
+            steps {
+                echo 'Starting SonarQube analysis'
+                withSonarQubeEnv('SonarQube-Local') {
+                    bat 'mvn sonar:sonar'
                 }
             }
         }
@@ -41,7 +48,6 @@ pipeline {
         success {
             echo 'CI Pipeline completed flawlessly! Code stability confirmed.'
         }
-
         failure {
             echo 'CI Pipeline broken. Check console logs for build failures or breaking test regressions.'
         }
