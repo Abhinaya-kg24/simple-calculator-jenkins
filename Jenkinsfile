@@ -6,6 +6,10 @@ pipeline {
         maven 'Maven-3.10.2'
     }
 
+    environment {
+        DOCKER_REPO = 'abhinaya024/simple-calculator'
+    }
+
     stages {
         stage('SCM Synchronization') {
             steps {
@@ -42,14 +46,66 @@ pipeline {
                 }
             }
         }
+
+        stage('Docker Image Build') {
+            steps {
+                echo 'Building Docker image...'
+                bat 'docker build -t %DOCKER_REPO%:%BUILD_NUMBER% .'
+            }
+        }
+
+        stage('Docker Image Tag') {
+            steps {
+                echo 'Tagging Docker image...'
+                bat 'docker tag %DOCKER_REPO%:%BUILD_NUMBER% %DOCKER_REPO%:latest'
+            }
+        }
+
+        stage('Push to Docker Hub') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKER_USERNAME',
+                        passwordVariable: 'DOCKER_PASSWORD'
+                    )
+                ]) {
+                    bat '''
+                        @echo off
+                        echo Logging in to Docker Hub...
+
+                        powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$env:DOCKER_PASSWORD | docker login --username $env:DOCKER_USERNAME --password-stdin; exit $LASTEXITCODE"
+
+                        if errorlevel 1 exit /b 1
+
+                        echo Pushing build-number image...
+                        docker push %DOCKER_REPO%:%BUILD_NUMBER%
+                        if errorlevel 1 (
+                            docker logout
+                            exit /b 1
+                        )
+
+                        echo Pushing latest image...
+                        docker push %DOCKER_REPO%:latest
+                        if errorlevel 1 (
+                            docker logout
+                            exit /b 1
+                        )
+
+                        echo Both images pushed successfully!
+                        docker logout
+                    '''
+                }
+            }
+        }
     }
 
     post {
         success {
-            echo 'CI Pipeline completed flawlessly! Code stability confirmed.'
+            echo 'CI Pipeline completed successfully.'
         }
         failure {
-            echo 'CI Pipeline broken. Check console logs for build failures or breaking test regressions.'
+            echo 'Pipeline failed. Check the Console Output for details.'
         }
     }
 }
