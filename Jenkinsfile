@@ -8,6 +8,7 @@ pipeline {
 
     environment {
         DOCKER_REPO = 'abhinaya024/simple-calculator'
+        PATH+DOCKER = 'C:\\Users\\HP\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin'
     }
 
     stages {
